@@ -1078,7 +1078,7 @@ print('Writing weekly_matchups/...')
 (OUT_DIR / 'weekly_matchups').mkdir(parents=True, exist_ok=True)
 _cur = int(df['season'].max())
 _wm_all = weekly_matchups.build_cached(_g_sim, _r_sim, _cfp_sim, _cur)
-weekly_matchups.add_juice(_wm_all)          # ranked against every game in the pool
+weekly_matchups.add_juice(_wm_all, {s for s in _wm_all if s != _cur})   # ranked against completed seasons
 for _s, _weeks in _wm_all.items():
     for _w in _weeks:
         for _g in _w['games']:
@@ -1092,6 +1092,11 @@ with open(OUT_DIR / 'weekly_matchups' / 'index.json', 'w') as f:
     json.dump({'seasons': sorted(_wm_all, reverse=True), 'current_season': _cur,
                'n_sims': weekly_matchups.N_SIMS}, f, separators=(',', ':'))
 print(f'  {len(_wm_all)} season(s) of weekly matchups written')
+
+# Rivalries (after the display-name pass: stakes are home/away, schools in *_school)
+import rivalries
+print('Writing rivalries/...')
+rivalries.build(_wm_all, full_name, slug, _g_sim)
 
 # ── 5. Champions table (CFP + BCS + Poll eras) ────────────────────────────────
 print('Writing champions.json...')

@@ -342,9 +342,23 @@ def build_season(season, g, r, rf, cfp, current_season, n_sims=N_SIMS, log=print
 TITLE_K_START, TITLE_K_END = 4.0, 8.0
 
 
-def add_juice(seasons):
+def _pct(ref_sorted, x):
+    """Percentile (0-1) of x within ref, matching pandas rank(pct=True)'s
+    average rank for values already in ref."""
+    lo = np.searchsorted(ref_sorted, x, side='left')
+    hi = np.searchsorted(ref_sorted, x, side='right')
+    return ((lo + hi + 1) / 2) / len(ref_sorted)
+
+
+def add_juice(seasons, pool_seasons=None):
     """seasons: {season: weeks}. Adds 'quality' to every game and
-    'stakes_score' and 'juice' (0-100) to every game with stakes."""
+    'stakes_score' and 'juice' (0-100) to every game with stakes.
+
+    Ranked against COMPLETED seasons only (pool_seasons, as DILLON and DUNCAN):
+    ranking against the live season too moved every historical value on every
+    run, rewriting all season files and every Rivalries pair file. Live-season
+    games are placed within the completed seasons' distribution."""
+    pool_seasons = set(seasons) if pool_seasons is None else set(pool_seasons)
     qrows, srows = [], []
     for season, weeks in seasons.items():
         rs = [w['week'] for w in weeks if w['week'] < WEEK_CCG]
@@ -353,7 +367,7 @@ def add_juice(seasons):
             wk = w['week']
             k = TITLE_K_END if wk >= WEEK_CCG else TITLE_K_START + (TITLE_K_END - TITLE_K_START) * (wk - first) / max(last - first, 1)
             for g in w['games']:
-                qrows.append((g, min(g['home_rating'], g['away_rating']), max(g['home_rating'], g['away_rating']),
+                qrows.append((g, season in pool_seasons, min(g['home_rating'], g['away_rating']), max(g['home_rating'], g['away_rating']),
                               1 - abs(2 * g['p_home'] - 1)))
                 if g['stakes'] is None:
                     g['stakes_score'] = g['juice'] = None
@@ -361,19 +375,25 @@ def add_juice(seasons):
                 st = list(g['stakes'].values())
                 po = sum((s['cfp_win'] or 0) - (s['cfp_loss'] or 0) for s in st)
                 sb = sum((s['title_win'] or 0) - (s['title_loss'] or 0) for s in st)
-                srows.append((g, po + k * sb))
+                srows.append((g, season in pool_seasons, po + k * sb))
     if not qrows:
         return
-    df = pd.DataFrame([r[1:] for r in qrows], columns=['qmin', 'qmax', 'close'])
-    q = (0.35 * df['qmin'].rank(pct=True) + 0.35 * df['qmax'].rank(pct=True)
-         + 0.3 * df['close'].rank(pct=True)).rank(pct=True) * 100
+    df = pd.DataFrame([r[1:] for r in qrows], columns=['pool', 'qmin', 'qmax', 'close'])
+    ref = df[df['pool']] if df['pool'].any() else df
+    mask = df['pool'].to_numpy() if df['pool'].any() else np.ones(len(df), bool)
+    parts = {c: np.sort(ref[c].to_numpy()) for c in ('qmin', 'qmax', 'close')}
+    q_raw = sum(wt * _pct(parts[c], df[c].to_numpy()) for c, wt in (('qmin', .35), ('qmax', .35), ('close', .3)))
+    q = np.minimum(_pct(np.sort(q_raw[mask]), q_raw) * 100, 100)
     for (g, *_), qq in zip(qrows, q):
         g['quality'] = int(round(qq))
         g['_q'] = qq
-    s = pd.Series([r[1] for r in srows]).rank(pct=True) * 100
-    for (g, _), ss in zip(srows, s):
-        g['stakes_score'] = int(round(ss))
-        g['juice'] = int(round(np.sqrt(g['_q'] * ss)))
+    if srows:
+        sp = np.array([r[1] for r in srows]); sv = np.array([r[2] for r in srows])
+        sref = np.sort(sv[sp]) if sp.any() else np.sort(sv)
+        s = np.minimum(_pct(sref, sv) * 100, 100)
+        for (g, *_), ss in zip(srows, s):
+            g['stakes_score'] = int(round(ss))
+            g['juice'] = int(round(np.sqrt(g['_q'] * ss)))
     for g, *_ in qrows:
         del g['_q']
 
