@@ -183,6 +183,16 @@ class SeasonSim:
                            'hpts': rs['homePoints'], 'apts': rs['awayPoints'],
                            'neutral': rs['neutralSite'].fillna(False).astype(bool),
                            'conf_game': rs['conferenceGame'].fillna(False).astype(bool)})
+        # Title games still to play, by the schedule's own label ("SEC Championship").
+        # They're the title game, not a regular-season game: pulled out of rs
+        # and played as the conference's title game with the real matchup.
+        self.ccg_sched = {}
+        if schedule is not None and len(schedule):
+            is_ccg = (schedule['homeConference'] == schedule['awayConference']) & \
+                schedule['notes'].fillna('').str.contains(r'\bChampionship\b', regex=True)
+            for x in schedule[is_ccg].itertuples():
+                self.ccg_sched[x.homeConference] = (x.homeTeam, x.awayTeam, bool(x.neutralSite))
+            schedule = schedule[~is_ccg]
         if schedule is not None and len(schedule):
             sc = pd.DataFrame({'id': schedule['id'], 'home': schedule['homeTeam'], 'away': schedule['awayTeam'],
                                'date': pd.to_datetime(schedule['startDate'], utc=True).dt.tz_convert('America/Los_Angeles').dt.tz_localize(None),
@@ -201,13 +211,18 @@ class SeasonSim:
         self.rs = rs
 
         # Conferences with a title game, and the real matchups.
+        # Current season: a conference has a title game if one was played, is
+        # scheduled, or (before the pairs are set) it has 8+ members. Once some
+        # title games were played, the rest still count: before this, the
+        # Friday games alone set the list and Saturday's conferences were
+        # crowned on conference record (12/5/2026).
         members = pd.Series(self.conf).value_counts()
-        if len(ccg):
-            self.ccg_confs = sorted(set(ccg['homeConference']) & set(self.conf))
-        elif schedule is not None:   # season not reached title games yet
-            self.ccg_confs = sorted(c for c, n in members.items() if n >= 8 and c != INDEPENDENT)
+        played_ccg = set(ccg['homeConference']) & set(self.conf) if len(ccg) else set()
+        if schedule is not None:
+            self.ccg_confs = sorted(played_ccg | (set(self.ccg_sched) & set(self.conf))
+                                    | {c for c, n in members.items() if n >= 8 and c != INDEPENDENT})
         else:
-            self.ccg_confs = []
+            self.ccg_confs = sorted(played_ccg)
         self.ccg_actual = {c.homeConference: (c.homeTeam, c.awayTeam, c.homePoints, c.awayPoints, c.date)
                            for c in ccg.itertuples()}
         self.all_confs = sorted(c for c in set(self.conf) if c != INDEPENDENT)
@@ -349,9 +364,12 @@ class SeasonSim:
                 conf_games = cg & ((self.conf[np.minimum(h, T - 1)] == c) & (h < T))
                 conf_done = bool(pl[conf_games].all()) if conf_games.any() else False
                 act = self.ccg_actual.get(c)
+                sch = self.ccg_sched.get(c)
                 if act is not None and (conf_done or pd.Timestamp(act[4]) <= d):
                     ia, ib = self.idx.get(act[0], mem[0]), self.idx.get(act[1], mem[-1])
                     ta = np.full(n, ia); tb = np.full(n, ib)
+                elif sch is not None and conf_done and sch[0] in self.idx and sch[1] in self.idx:
+                    ta = np.full(n, self.idx[sch[0]]); tb = np.full(n, self.idx[sch[1]])   # real pair, home first
                 else:
                     divs = sorted(set(self.div[mem]) - {''})
                     k = key[:, mem]
@@ -366,6 +384,8 @@ class SeasonSim:
                 else:
                     host = np.where(pct[np.arange(n), ta] >= pct[np.arange(n), tb], 1.0, -1.0)
                     edge = 0.0 if c in NEUTRAL_CCG else hp
+                    if sch is not None and conf_done:
+                        host = np.ones(n); edge = 0.0 if sch[2] else hp
                     pa = ndtr(A * (Fx[np.arange(n), ta] - Fx[np.arange(n), tb] + edge * host))
                     a_wins = rng.random(n) < pa
                 win = np.where(a_wins, ta, tb); lose = np.where(a_wins, tb, ta)
