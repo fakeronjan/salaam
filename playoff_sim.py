@@ -515,7 +515,46 @@ def season_inputs(season, g, r, cfp, current_season):
     weeks = cfp.get(str(season), {})
     fk = final_key(weeks, season)
     final_ranking = [tuple(x) for x in weeks[fk]] if fk and field_announced(season, gs, current_season) else None
+    if final_ranking is not None:
+        # The committee publishes 25 teams; a playoff team from below that
+        # (2026 Boise State, the Group of Six bid) goes right after them, so
+        # the real field is always the field. Several: best SALAAM rating first.
+        ranked = {t for _, t in final_ranking}
+        last = ratings[max(ratings)] if ratings else {}
+        extra = sorted((t for t in real_cfp_teams(season) if t not in ranked), key=lambda t: -last.get(t, -99))
+        final_ranking += [(len(final_ranking) + 1 + i, t) for i, t in enumerate(extra)]
     return teams, gs, ratings, sched, final_ranking
+
+
+def real_cfp_games(season):
+    """CFBD's listed playoff games (teams set), from data/games."""
+    path = os.path.join(HERE, 'data', 'games', f'games_{season}.json')
+    if not os.path.exists(path):
+        return []
+    return [x for x in json.load(open(path)) if x.get('seasonType') == 'postseason'
+            and 'College Football Playoff' in (x.get('notes') or '') and x.get('homeTeam') and x.get('awayTeam')]
+
+
+def real_cfp_teams(season):
+    return {t for x in real_cfp_games(season) for t in (x['homeTeam'], x['awayTeam'])}
+
+
+def check_first_round(sim):
+    """12-team era: the field's 5-12, 6-11, 7-10, 8-9 pairs must be the real
+    first-round games once CFBD lists them. A mismatch fails the run rather
+    than publishing a wrong bracket."""
+    if sim.fmt == 'four':
+        return
+    real = {frozenset((x['homeTeam'], x['awayTeam'])) for x in real_cfp_games(sim.season)
+            if 'First Round' in (x.get('notes') or '')}
+    if not real:
+        return
+    R, _ = sim.rating_vec(max(sim.ratings))
+    seeds = [sim.teams[i] for i in sim.real_selection(R)]
+    ours = {frozenset((seeds[a], seeds[b])) for a, b in ((4, 11), (5, 10), (6, 9), (7, 8))}
+    if ours != real:
+        raise SystemExit(f'{sim.season} CFP field does not match the real first round: '
+                         f'ours {sorted(map(sorted, ours))}, real {sorted(map(sorted, real))}')
 
 
 def field_announced(season, gs, current_season):
@@ -547,6 +586,7 @@ def compute(g, r, cfp, current_season, seasons=None, log=print):
             o['n_sims'] = n
             out.append(o)
         if final_ranking is not None:
+            check_first_round(sim)
             brackets[season] = playoff_snapshots(sim)
         log(f'  {season}: {len(ratings)} snapshots, used_actual={sim.used_actual}')
     return pd.concat(out, ignore_index=True), brackets
@@ -578,6 +618,7 @@ def _fingerprint(season, g, r, cfp, current_season):
     h.update(rs[['season', 'week', 'name', 'rating']].to_csv(index=False).encode())
     h.update(json.dumps(cfp.get(str(season), {}), sort_keys=True).encode())
     h.update(str(season == current_season).encode())
+    h.update(json.dumps(sorted(real_cfp_teams(season))).encode())
     if season == current_season:
         h.update(open(os.path.join(HERE, 'data', 'games', f'games_{season}.json'), 'rb').read())
     return h.hexdigest()
