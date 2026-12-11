@@ -289,6 +289,43 @@ def _apply_margin_transform(margin, transform, cap):
     raise ValueError(f"Unknown MARGIN_TRANSFORM: {transform}")
 
 
+# Mock games (2026-12, the fleet's shortened-season damping): every team-rating solve adds RIDGE_LAM
+# mock games per FBS team that pull it toward its own conference's average in the window
+# (r_i - mean of i's conference = 0), not toward zero, so a team keeps about E / (E + RIDGE_LAM) of its
+# distance from its conference average (E = its recency-weighted games in the window) while conference
+# levels stay where the non-conference and bowl games put them (ZIDANE's league pull). Pulling toward
+# zero instead halved the Power-vs-Group-of-5 gap. RIDGE_LAM = 20% of a median team's full regular season
+# of evidence in this window (E_full = 6.75 weighted games). Conference = the team's most common one in
+# its latest season at or before the window's; independents are pulled toward zero; the pooled FCS
+# opponent gets no pull.
+RIDGE_LAM = 1.35
+_CONF_HIST = None
+def _conf_P(window_df, teams):
+    global _CONF_HIST
+    lam = RIDGE_LAM
+    if lam <= 0:
+        return None, 0.0
+    if _CONF_HIST is None:
+        g = pd.read_csv('all_NCAA_games.csv', low_memory=False, usecols=['season', 'home_team_name', 'visitor_team_name', 'homeConference', 'awayConference'])
+        c = pd.concat([g[['season', 'home_team_name', 'homeConference']].set_axis(['season', 'team', 'conf'], axis=1),
+                       g[['season', 'visitor_team_name', 'awayConference']].set_axis(['season', 'team', 'conf'], axis=1)]).dropna()
+        c = c.groupby(['team', 'season']).conf.agg(lambda s: s.mode().iloc[0]).reset_index().sort_values('season')
+        _CONF_HIST = {}
+        for t, se, cf in zip(c.team, c.season, c.conf):
+            _CONF_HIST.setdefault(t, []).append((int(se), None if 'Independent' in cf else cf))
+    cur = int(window_df['season'].max()); n = len(teams); P = np.eye(n); mem = {}
+    for j, t in enumerate(teams):
+        if t == FCS_ANCHOR_NAME:
+            P[j, j] = 0.0; continue
+        h = [cf for se, cf in _CONF_HIST.get(t, []) if se <= cur]
+        if h and h[-1] is not None:
+            mem.setdefault(h[-1], []).append(j)
+    for cf, js in mem.items():
+        for j in js:
+            P[j, js] -= 1.0 / len(js)
+    return P, lam
+
+
 def _solve_wls(window_df, weighting_mode, margin_transform, margin_cap):
     """
     Solve for team fakeronjan WLS ratings on a single rolling window.
@@ -343,6 +380,10 @@ def _solve_wls(window_df, weighting_mode, margin_transform, margin_cap):
         X[-1, team_idx[FCS_ANCHOR_NAME]] = 0.0
     y[-1] = 0.0
     w[-1] = 1.0e8
+
+    P, _lam = _conf_P(window_df, teams)
+    if P is not None:
+        X = np.vstack([X, P]); y = np.concatenate([y, np.zeros(n_teams)]); w = np.concatenate([w, np.full(n_teams, _lam)])
 
     sqrt_w = np.sqrt(w)
     Xw = X * sqrt_w[:, None]
@@ -432,6 +473,12 @@ def _solve_wls_od(window_df, weighting_mode, hca_off_share=0.5):
     X[-1, n_teams:] = 1.0
     y[-1] = 0.0
     w[-1] = 1.0e8
+
+    P, _lam = _conf_P(window_df, teams)
+    if P is not None:
+        Z = np.zeros_like(P)
+        X = np.vstack([X, np.hstack([P, Z]), np.hstack([Z, P])]); y = np.concatenate([y, np.zeros(2 * n_teams)])
+        w = np.concatenate([w, np.full(2 * n_teams, _lam)])
 
     sqrt_w = np.sqrt(w)
     Xw = X * sqrt_w[:, None]

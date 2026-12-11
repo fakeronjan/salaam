@@ -34,8 +34,10 @@ import playoff_sim
 
 N_SIMS = 10_000                   # plenty at every stage (user call, 2026-10-02)
 BATCH = 25_000
-LINE_LAM = 0.88
-TOTAL_B = 0.51
+# Refit 2026-12 for the mock-game ratings (smaller rating gaps): same procedure as the original fit,
+# new value = old value x (refit on new ratings / refit on old ratings). research: goat-face-validity-2026-12/shrink
+LINE_LAM = 1.043   # was 0.88
+TOTAL_B = 0.636   # was 0.51
 FIRST_SEASON = playoff_sim.FIRST_SEASON
 WEEK_CCG, WEEK_BOWLS = 100, 101
 ROUND_WEEK = {'R1': 102, 'QF': 103, 'SF': 104, 'F': 105}

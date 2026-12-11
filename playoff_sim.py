@@ -39,15 +39,17 @@ FIRST_SEASON = 2014
 N_SIMS = 10_000            # every snapshot, playoffs included (fleet standard since 2026-10-02)
 
 # (first season, A, home points), fit per era.
-ERA_PARAMS = [(2000, 0.0575, 4.16), (2010, 0.0586, 3.25), (2020, 0.0523, 3.32)]
-FCS_C0, FCS_C1 = 1.351, 0.0310
+# Refit 2026-12 for the mock-game ratings (smaller rating gaps): same procedure as the original fit,
+# new value = old value x (refit on new ratings / refit on old ratings). research: goat-face-validity-2026-12/shrink
+ERA_PARAMS = [(2000, 0.0672, 3.46), (2010, 0.0702, 2.61), (2020, 0.0646, 2.62)]   # was [(2000, 0.0575, 4.16), (2010, 0.0586, 3.25), (2020, 0.0523, 3.32)]
+FCS_C0, FCS_C1 = 1.358, 0.0369   # was 1.351, 0.0310
 # Rating error for the rest of the season, by share of the season left:
 # the per-team rating SD that best explains 2005-2025 results after each
 # week, given that week's ratings (beyond the game model's own noise).
 # SALAAM's long rating window carries last season into September, so early
 # ratings are far less reliable than how far they later move suggests.
 DRIFT_LEFT = [0.0, 0.22, 0.37, 0.53, 0.69, 0.84, 0.96, 1.0]
-DRIFT_SD = [0.0, 0.0, 0.57, 4.93, 7.70, 10.60, 12.50, 12.50]
+DRIFT_SD = [0.0, 0.0, 0.57, 3.51, 5.9, 8.17, 9.29, 9.29]   # 2026-12 refit (was [0.0, 0.0, 0.57, 4.93, 7.70, 10.60, 12.50, 12.50])
 
 
 # Each team's random offset also leans toward the league average, by this
