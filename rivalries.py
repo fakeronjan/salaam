@@ -25,13 +25,10 @@ metrics start in 1971, so 1970 meetings carry no metrics.
 Ratings, as of season S, each put on 0-100 among the pairs active in the
 last 30 seasons (weakest 0, median 50, strongest 100, linear between), so
 scaled within each season, not across all of history:
-  Zeitgeist  how hot the rivalry is now: meetings fade by half every
-             Z_HALF_LIFE seasons; playoff games, Super Bowls and high-Juice
-             games count extra; no evenness factor (era-defining rivalries are
-             often lopsided at the time).
-  Legacy     the whole series through S, every meeting equal:
-             (2 ln(1 + meetings) + playoff meetings + 2 * Super Bowls) * sqrt(balance),
-             balance = 1 - |wins A - wins B| / meetings.
+  Zeitgeist  recent seasons: each season's meeting events (one for the regular season, one per postseason
+             matchup, one for a conference championship) at their weight, with their Juice, fading by half
+             every Z_HALF_LIFE seasons (see the fleet ruleset below).
+  Legacy     the whole series: 2 ln(1 + the sum of its events' weight x Quality / 50).
   Rivalry Score  BLEND_Z * Zeitgeist + (1 - BLEND_Z) * Legacy, rescaled the same way.
 
 Quality / Stakes / Juice averages use the same weights, blended with SHRINK_K
@@ -210,6 +207,52 @@ def build(wm_all, display_name, slug_fn, games, log=print):
     return current
 
 
+# ── Fleet ruleset (Ronjan, 12/2026; research: power-rankings-research/rivalry-canvass-2026-12) ───────────
+# The same rules on every site. A pair's regular-season meetings in a season are one event (its best game);
+# each postseason matchup (a series or a single game) is one event at its round's weight; a conference
+# championship is its own event at regular-season weight. Weights: 1 regular season, 3 playoff round,
+# TITLE_W national semifinal or final. An event's Legacy value is its weight x its best game's Quality / 50
+# (no Quality yet = 50); its Zeitgeist value is its weight x (F_BASE + F_JUICE x the best game's high-Juice
+# share). Legacy = 2 ln(1 + the sum of the pair's event values through S); Zeitgeist = the event values
+# fading by half every Z_HALF_LIFE seasons. No balance factor: Quality already says how competitive the
+# games were.
+TITLE_W = 8
+F_BASE, F_JUICE = 0.125, 1.0
+
+
+def _fleet_scores(ms, S):
+    """(Legacy raw, Zeitgeist raw) for one pair's meetings through season S."""
+    by = {}
+    for x in ms:
+        by.setdefault(x['season'], []).append(x)
+    leg = zt = 0.0
+    for season, xs in by.items():
+        ev = {}
+        for x in xs:
+            w, k = _level(x)
+            ev.setdefault(k, (w, []))[1].append(x)
+        leg += sum(w * max(((x['quality'] if x.get('quality') is not None else 50) / 50) for x in g) for w, g in ev.values())
+        d = 0.5 ** ((S - season) / Z_HALF_LIFE)
+        if d >= Z_FLOOR:
+            zt += d * sum(w * max(F_BASE + F_JUICE * (max(0.0, (x['juice'] - 50) / 50) if x.get('juice') is not None else 0.0) for x in g)
+                          for w, g in ev.values())
+    return 2 * math.log1p(leg), zt
+
+
+def _level(x):
+    """(weight, event) by week: 100 conference championship games (their own event at regular-season
+    weight), 101-102 bowls and CFP first round / quarterfinals, 103-104 CFP semifinals and national
+    championships. Army-Navy is recoded to the regular season in build()."""
+    wk = x.get('week')
+    if wk == 100:
+        return 1, 'cc'
+    if wk in (101, 102):
+        return 3, ('po', wk, x.get('date'))
+    if wk in (103, 104):
+        return TITLE_W, ('po', wk)
+    return 1, 'reg'
+
+
 def _season_table(meetings, S, display_name):
     """Every pair that has met by the end of season S, as of then."""
     lo = S - WINDOW + 1
@@ -249,18 +292,7 @@ def _season_table(meetings, S, display_name):
         # Legacy: the whole series through S, every meeting counted equally.
         n = r['games']
         big = sum(x['week'] in TITLE_WEEKS for x in ms)
-        r['_leg'] = (2 * math.log1p(n) + r['ps_games'] + 2 * big) * math.sqrt(r['balance'])
-        # Zeitgeist: recent meetings, fading by half every Z_HALF_LIFE seasons;
-        # playoff games, Super Bowls and high-Juice games count extra. No
-        # evenness factor: era-defining rivalries are often lopsided at the time.
-        zt = 0.0
-        for x in ms:
-            w = 0.5 ** ((S - x['season']) / Z_HALF_LIFE)
-            if w < Z_FLOOR:
-                continue
-            jz = max(0.0, (x['juice'] - 50) / 50) if x.get('juice') is not None else 0.0
-            zt += w * (Z_BASE + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * (x['week'] in TITLE_WEEKS) + Z_JUICE * jz)
-        r['_zeit'] = zt
+        r['_leg'], r['_zeit'] = _fleet_scores(ms, S)   # the fleet ruleset (below)
         r['_w'] = (wsum, wtot)
         for k in pool:
             r[f'{k}_high'] = high[k]

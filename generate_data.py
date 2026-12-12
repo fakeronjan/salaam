@@ -1078,7 +1078,11 @@ print('Writing weekly_matchups/...')
 (OUT_DIR / 'weekly_matchups').mkdir(parents=True, exist_ok=True)
 _cur = int(df['season'].max())
 _wm_all = weekly_matchups.build_cached(_g_sim, _r_sim, _cfp_sim, _cur)
-weekly_matchups.add_juice(_wm_all, {s for s in _wm_all if s != _cur})   # ranked against completed seasons
+# Seasons before the CFP sim (1983-2013): Quality only, placed within the CFP era's distribution (so no
+# 2014+ value moves), for Rivalries; the Weekly Matchups tab stays 2014 on.
+import matchup_history
+_wm_hist = matchup_history.history(_g_sim)
+weekly_matchups.add_juice({**_wm_all, **_wm_hist}, {s for s in _wm_all if s != _cur})   # ranked against completed seasons
 for _s, _weeks in _wm_all.items():
     for _w in _weeks:
         for _g in _w['games']:
@@ -1096,7 +1100,7 @@ print(f'  {len(_wm_all)} season(s) of weekly matchups written')
 # Rivalries (after the display-name pass: stakes are home/away, schools in *_school)
 import rivalries
 print('Writing rivalries/...')
-rivalries.build(_wm_all, full_name, slug, _g_sim)
+rivalries.build({**_wm_hist, **_wm_all}, full_name, slug, _g_sim)
 
 # ── 5. Champions table (CFP + BCS + Poll eras) ────────────────────────────────
 print('Writing champions.json...')
