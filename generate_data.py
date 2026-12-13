@@ -1142,6 +1142,36 @@ def _team_block(team_name, season, sdf, selectors):
     return base
 
 
+def _list_fields(team_name, season, is_champ):
+    """League History lists (as DUNCAN's champions.json): ratings going into the title game (*_pre, the last
+    snapshot before the season's final one) and, for a champion, its rating and CFP title odds at the end of
+    the regular season (rating_rs, rs_title_odds; odds from 2014 on)."""
+    sw = df[df['season'] == season]
+    out = {}
+    fin = sw.loc[sw['season_flag'] == 2, 'season_week']
+    if len(fin):
+        before = sw[sw['season_week'] < fin.iloc[0]]
+        if len(before):
+            p = before[before['season_week'] == before['season_week'].max()]
+            p = p[p['name'] == team_name]
+            if len(p):
+                p = p.iloc[0]
+                out.update({'rating_pre': round(float(p['rating']), 3), 'rank_pre': int(p['rank']),
+                            'rating_o_pre': round(float(p['rating_o']), 3), 'rating_d_pre': round(float(p['rating_d']), 3),
+                            'rank_o_pre': int(p['rank_o']), 'rank_d_pre': int(p['rank_d']),
+                            'playoff_record_pre': playoff_record(p['record'], _reg_record_lookup.get((team_name, season), ''))})
+    if is_champ:
+        rs = sw[(sw['season_flag'] == 1) & (sw['name'] == team_name)]
+        if len(rs):
+            rs = rs.iloc[0]
+            out['rating_rs'] = round(float(rs['rating']), 3)
+            o = odds_fields(team_name, season, rs['week'])
+            if o.get('title_odds') is not None:
+                out['rs_title_odds'] = o['title_odds']
+                out['rs_title_odds_rank'] = o['title_odds_rank']
+    return out
+
+
 champions = []
 for season in sorted(cfp_outcomes.keys(), reverse=True):
     out = cfp_outcomes[season]
@@ -1161,6 +1191,11 @@ for season in sorted(cfp_outcomes.keys(), reverse=True):
     # Skip the row only if we can't even name a champion (shouldn't happen)
     if champ is None:
         continue
+    champ.update(_list_fields(out['champion'], season, True))
+    if co_champ:
+        co_champ.update(_list_fields(out['co_champion'], season, True))
+    if ru:
+        ru.update(_list_fields(out['runner_up'], season, False))
 
     champions.append({
         'season':       season,
