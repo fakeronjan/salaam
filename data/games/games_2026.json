@@ -41819,7 +41819,16 @@
     "excitementIndex": null,
     "highlights": "",
     "notes": "College Football Playoff Quarterfinal at the Vrbo Fiesta Bowl",
-    "playoff": null
+    "playoff": {
+      "competition": "cfp",
+      "format": "twelve_team_2026",
+      "round": "quarterfinal",
+      "roundName": "Quarterfinal",
+      "bracketSlot": "QF3",
+      "homeSeed": 2,
+      "awaySeed": 7,
+      "bowlName": "College Football Playoff Quarterfinal at the Vrbo Fiesta Bowl"
+    }
   },
   {
     "id": 401874320,
@@ -41855,7 +41864,16 @@
     "excitementIndex": null,
     "highlights": "",
     "notes": "College Football Playoff Quarterfinal at the Goodyear Cotton Bowl Classic",
-    "playoff": null
+    "playoff": {
+      "competition": "cfp",
+      "format": "twelve_team_2026",
+      "round": "quarterfinal",
+      "roundName": "Quarterfinal",
+      "bracketSlot": "QF4",
+      "homeSeed": 3,
+      "awaySeed": 11,
+      "bowlName": "College Football Playoff Quarterfinal at the Goodyear Cotton Bowl Classic"
+    }
   },
   {
     "id": 401874321,
@@ -41891,7 +41909,16 @@
     "excitementIndex": null,
     "highlights": "",
     "notes": "College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential",
-    "playoff": null
+    "playoff": {
+      "competition": "cfp",
+      "format": "twelve_team_2026",
+      "round": "quarterfinal",
+      "roundName": "Quarterfinal",
+      "bracketSlot": "QF2",
+      "homeSeed": 4,
+      "awaySeed": 5,
+      "bowlName": "College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential"
+    }
   },
   {
     "id": 401874342,
@@ -41927,7 +41954,16 @@
     "excitementIndex": null,
     "highlights": "",
     "notes": "College Football Playoff Quarterfinal at the Chick-fil-A Peach Bowl",
-    "playoff": null
+    "playoff": {
+      "competition": "cfp",
+      "format": "twelve_team_2026",
+      "round": "quarterfinal",
+      "roundName": "Quarterfinal",
+      "bracketSlot": "QF1",
+      "homeSeed": 1,
+      "awaySeed": 8,
+      "bowlName": "College Football Playoff Quarterfinal at the Chick-fil-A Peach Bowl"
+    }
   },
   {
     "id": 401874395,
@@ -42330,7 +42366,7 @@
     "seasonType": "postseason",
     "startDate": "2026-12-22T22:00:00.000Z",
     "startTimeTBD": false,
-    "completed": false,
+    "completed": true,
     "neutralSite": true,
     "conferenceGame": false,
     "attendance": null,
@@ -42340,21 +42376,31 @@
     "homeTeam": "Georgia Southern",
     "homeClassification": "fbs",
     "homeConference": "Sun Belt",
-    "homePoints": null,
-    "homeLineScores": null,
-    "homePostgameWinProbability": null,
+    "homePoints": 21,
+    "homeLineScores": [
+      7,
+      7,
+      0,
+      7
+    ],
+    "homePostgameWinProbability": 0.7393128275871277,
     "homePregameElo": 1764,
-    "homePostgameElo": null,
+    "homePostgameElo": 1770,
     "awayId": 2649,
     "awayTeam": "Toledo",
     "awayClassification": "fbs",
     "awayConference": "Mid-American",
-    "awayPoints": null,
-    "awayLineScores": null,
-    "awayPostgameWinProbability": null,
+    "awayPoints": 13,
+    "awayLineScores": [
+      3,
+      0,
+      10,
+      0
+    ],
+    "awayPostgameWinProbability": 0.2606871724128723,
     "awayPregameElo": 1549,
-    "awayPostgameElo": null,
-    "excitementIndex": null,
+    "awayPostgameElo": 1543,
+    "excitementIndex": 4.281374953814451,
     "highlights": "",
     "notes": "StaffDNA Cure Bowl",
     "playoff": null
@@ -42366,7 +42412,7 @@
     "seasonType": "postseason",
     "startDate": "2026-12-23T01:30:00.000Z",
     "startTimeTBD": false,
-    "completed": false,
+    "completed": true,
     "neutralSite": true,
     "conferenceGame": false,
     "attendance": null,
@@ -42376,21 +42422,31 @@
     "homeTeam": "Washington",
     "homeClassification": "fbs",
     "homeConference": "Big Ten",
-    "homePoints": null,
-    "homeLineScores": null,
-    "homePostgameWinProbability": null,
+    "homePoints": 41,
+    "homeLineScores": [
+      14,
+      17,
+      7,
+      3
+    ],
+    "homePostgameWinProbability": 0.8779581189155579,
     "homePregameElo": 1753,
-    "homePostgameElo": null,
+    "homePostgameElo": 1782,
     "awayId": 9,
     "awayTeam": "Arizona State",
     "awayClassification": "fbs",
     "awayConference": "Big 12",
-    "awayPoints": null,
-    "awayLineScores": null,
-    "awayPostgameWinProbability": null,
+    "awayPoints": 23,
+    "awayLineScores": [
+      14,
+      0,
+      6,
+      3
+    ],
+    "awayPostgameWinProbability": 0.12204188108444214,
     "awayPregameElo": 1481,
-    "awayPostgameElo": null,
-    "excitementIndex": null,
+    "awayPostgameElo": 1452,
+    "excitementIndex": 4.562065074516103,
     "highlights": "",
     "notes": "Radiance Technologies Independence Bowl",
     "playoff": null
